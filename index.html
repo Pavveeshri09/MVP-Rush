@@ -30,12 +30,19 @@ label{display:block;margin:12px 0}
 #overlay p{color:var(--fg);margin:2px 0}
 @media(max-width:640px){#overlay{position:static;margin-top:8px;padding:12px}}
 #pad{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+body.playing{margin:0;padding:6px;height:100vh;height:100dvh;box-sizing:border-box;overflow:hidden}
+body.playing main{max-width:none;height:100%;display:flex;flex-direction:column}
+body.playing h1,body.playing #tag{display:none}
+body.playing #controls,body.playing #pad{margin:0;flex:none}
+body.playing #stage{flex:1;min-height:0;margin:6px 0}
+body.playing canvas{width:100%;height:100%;aspect-ratio:auto;object-fit:contain;border:0;background:none}
+body.playing #overlay{position:absolute;margin:0}
 </style>
 <main>
 <h1>MVP RUSH</h1>
 <p id="tag">Stay quiet, stay alive.</p>
 <div id="controls" class="row" hidden>
- <button id="bPause">Pause</button><button id="bRestart">Restart</button><button data-go="home">Main menu</button>
+ <button id="bPause">Pause</button><button id="bRestart">Restart</button><button id="bFull">Full screen</button><button data-go="home">Main menu</button>
 </div>
 <div id="stage">
  <canvas id="c" width="900" height="450" aria-label="Game screen"></canvas>
@@ -141,6 +148,7 @@ function show(name){
  const game=name==="game";
  for(const id of ["home","setup","how","settings"])$(id).hidden=id!==name;
  $("stage").hidden=!(game||name==="home");
+ document.body.classList.toggle("playing",game);
  $("tag").hidden=game;$("controls").hidden=!game;
  pad.hidden=!(game&&opt.pad);
  if(!game){state="menu";keys={};$("overlay").hidden=true}
@@ -502,7 +510,16 @@ addEventListener("blur",()=>{keys={};if(state==="play")togglePause()});
  pad.append(b);
 });
 function initAudio(){try{audio=audio||new AudioContext();audio.resume()}catch(e){}}
-function play(i){initAudio();pad.querySelector('[data-code="ShiftLeft"]').style.borderColor="";keys={};start(i)}
+/* full screen: browsers only allow it straight after a click or key press */
+const root=document.documentElement;
+const isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+function goFull(){const f=root.requestFullscreen||root.webkitRequestFullscreen;if(f&&!isFull())Promise.resolve(f.call(root)).catch(()=>{})}
+function leaveFull(){const f=document.exitFullscreen||document.webkitExitFullscreen;if(f&&isFull())f.call(document)}
+function fullChanged(){$("bFull").textContent=isFull()?"Exit full screen":"Full screen";if(!isFull()&&state==="play")togglePause()}
+addEventListener("fullscreenchange",fullChanged);document.addEventListener("webkitfullscreenchange",fullChanged);
+$("bFull").hidden=!(root.requestFullscreen||root.webkitRequestFullscreen);
+$("bFull").onclick=()=>isFull()?leaveFull():goFull();
+function play(i){goFull();initAudio();pad.querySelector('[data-code="ShiftLeft"]').style.borderColor="";keys={};start(i)}
 
 /* level and location pickers */
 function choose(box,list,current,label,pick){
@@ -533,6 +550,8 @@ $("sVol").onchange=e=>{opt.vol=+e.target.value;saveOpt();initAudio();sound(440,.
 $("sPad").onchange=e=>{opt.pad=e.target.checked;saveOpt()};
 $("bHero").onclick=()=>{opt.hero=1-opt.hero;saveOpt();heroLabel()};
 $("bReset").onclick=()=>{best=[0,0,0];store.set("best",best);$("bReset").textContent="High scores cleared"};
+/* draw at double size so the picture stays sharp on a big screen */
+cv.width=1800;cv.height=900;g.scale(2,2);
 show("home");
 let last=performance.now(),lag=0;
 function loop(now){
